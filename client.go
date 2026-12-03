@@ -163,14 +163,16 @@ const (
 
 // request is one call of the public OpenAPI.
 type request struct {
-	method      string
-	path        string // Relative to /openapi/v1, or absolute from the origin when root is set.
-	root        bool
-	query       url.Values
-	contentType string
-	body        string
-	cred        credential
-	token       string
+	method         string
+	path           string // Relative to /openapi/v1, or absolute from the origin when root is set.
+	root           bool
+	query          url.Values
+	contentType    string
+	body           string
+	bodyReader     io.Reader // Multipart requests supply a bounded binary body.
+	approvalStatus *int      // Submit accepts 200, 201 and 202.
+	cred           credential
+	token          string
 }
 
 func (c *Client) do(ctx context.Context, req request, out any) error {
@@ -198,7 +200,11 @@ func (c *Client) do(ctx context.Context, req request, out any) error {
 	if len(req.query) != 0 {
 		target += "?" + req.query.Encode()
 	}
-	httpReq, err := http.NewRequestWithContext(ctx, req.method, target, strings.NewReader(req.body))
+	body := req.bodyReader
+	if body == nil {
+		body = strings.NewReader(req.body)
+	}
+	httpReq, err := http.NewRequestWithContext(ctx, req.method, target, body)
 	if err != nil {
 		return fmt.Errorf("auth: create request: %w", err)
 	}
@@ -222,7 +228,11 @@ func (c *Client) do(ctx context.Context, req request, out any) error {
 	if int64(len(data)) > c.maxResponseBytes {
 		readErr = ErrResponseTooLarge
 	}
-	if resp.StatusCode != http.StatusOK {
+	if req.approvalStatus != nil {
+		*req.approvalStatus = resp.StatusCode
+	}
+	accepted := req.approvalStatus != nil && (resp.StatusCode == http.StatusCreated || resp.StatusCode == http.StatusAccepted)
+	if resp.StatusCode != http.StatusOK && !accepted {
 		apiErr := &APIError{
 			StatusCode: resp.StatusCode, RequestID: resp.Header.Get("X-Request-ID"),
 			RetryAfter: resp.Header.Get("Retry-After"), WWWAuthenticate: resp.Header.Get("WWW-Authenticate"),

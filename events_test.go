@@ -72,7 +72,7 @@ func TestPullEventsValidation(t *testing.T) {
 	if _, err := c.PullEvents(ctx, testMachineToken, PullEventsParams{Limit: 201}); !errors.Is(err, ErrInvalidArgument) {
 		t.Fatal("accepted an oversized page")
 	}
-	if len(EventTypes()) != 24 {
+	if len(EventTypes()) != 25 {
 		t.Fatalf("event vocabulary has %d entries", len(EventTypes()))
 	}
 	for _, eventType := range EventTypes() {

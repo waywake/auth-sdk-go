@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"mime"
 	"net/http"
 	"net/url"
 	"os"
@@ -190,13 +191,35 @@ func checkContractRequest(t *testing.T, operation contractOperation, r *http.Req
 	if len(operation.RequestBody.Content) == 0 {
 		return
 	}
-	content, ok := operation.RequestBody.Content[r.Header.Get("Content-Type")]
+	kind, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	content, ok := operation.RequestBody.Content[kind]
 	if !ok {
 		t.Fatalf("%s: unsupported Content-Type %q", operation.OperationID, r.Header.Get("Content-Type"))
 	}
 	schema := content.Schema
 	if schema.Ref != "" {
 		schema = operation.schemas[strings.TrimPrefix(schema.Ref, "#/components/schemas/")]
+	}
+	if kind == "multipart/form-data" {
+		m, err := r.MultipartReader()
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, err := m.NextPart()
+		if err != nil || p.FormName() != "file" || p.FileName() != "sample.pdf" || len(schema.Required) != 1 || schema.Required[0] != "file" {
+			t.Fatal("invalid multipart file contract", err)
+		}
+		b, err := io.ReadAll(p)
+		if err != nil || string(b) != "%PDF-1.7" {
+			t.Fatal("incorrect multipart data", err)
+		}
+		if _, err = m.NextPart(); err != io.EOF {
+			t.Fatal("unexpected multipart field", err)
+		}
+		return
 	}
 	body, err := io.ReadAll(r.Body)
 	if err != nil {

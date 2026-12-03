@@ -17,6 +17,30 @@ var contractCalls = []struct {
 	name   string
 	invoke func(t *testing.T, c *Client, ctx context.Context) ([]*http.Request, error)
 }{
+	{"ListApprovalTemplates", func(_ *testing.T, c *Client, ctx context.Context) ([]*http.Request, error) {
+		_, err := c.ListApprovalTemplates(ctx, testMachineToken)
+		return nil, err
+	}},
+	{"GetApprovalTemplate", func(_ *testing.T, c *Client, ctx context.Context) ([]*http.Request, error) {
+		_, err := c.GetApprovalTemplate(ctx, testMachineToken, "brand")
+		return nil, err
+	}},
+	{"CreateApproval", func(_ *testing.T, c *Client, ctx context.Context) ([]*http.Request, error) {
+		_, err := c.CreateApproval(ctx, testMachineToken, CreateApprovalRequest{TemplateKey: "brand", BusinessRef: "biz", ApplicantUserID: 7, Fields: ApprovalFields{}})
+		return nil, err
+	}},
+	{"GetApproval", func(_ *testing.T, c *Client, ctx context.Context) ([]*http.Request, error) {
+		_, err := c.GetApproval(ctx, testMachineToken, 9)
+		return nil, err
+	}},
+	{"FindApprovalByBusinessRef", func(_ *testing.T, c *Client, ctx context.Context) ([]*http.Request, error) {
+		_, err := c.FindApprovalByBusinessRef(ctx, testMachineToken, "biz")
+		return nil, err
+	}},
+	{"UploadApprovalAttachment", func(_ *testing.T, c *Client, ctx context.Context) ([]*http.Request, error) {
+		_, err := c.UploadApprovalAttachment(ctx, testMachineToken, "sample.pdf", strings.NewReader("%PDF-1.7"))
+		return nil, err
+	}},
 	{"authorize", func(_ *testing.T, c *Client, _ context.Context) ([]*http.Request, error) {
 		maxAge := int64(3600)
 		authorization, err := c.NewAuthorization(AuthorizeParams{
@@ -289,6 +313,13 @@ var excludedOperations = map[string]string{
 // contractResponses holds one valid answer per exercised path. The token
 // endpoint answers per grant, because the two token kinds differ.
 var contractResponses = map[string]string{
+	"GET " + apiPath + "/approval/templates":       `{"data":[],"request_id":"r"}`,
+	"GET " + apiPath + "/approval/templates/brand": `{"data":{"template_key":"brand"},"request_id":"r"}`,
+	"POST " + apiPath + "/approvals":               `{"data":{"id":9,"business_ref":"biz"},"request_id":"r"}`,
+	"GET " + apiPath + "/approvals/9":              `{"data":{"id":9,"business_ref":"biz","template_key":"brand","applicant_user_id":7,"submitted_at":"2026-12-01T00:00:00Z","status_changed_at":"2026-12-01T00:00:00Z","version":1,"status":"pending"},"request_id":"r"}`,
+	"GET " + apiPath + "/approvals":                `{"data":{"id":9,"business_ref":"biz","template_key":"brand","applicant_user_id":7,"submitted_at":"2026-12-01T00:00:00Z","status_changed_at":"2026-12-01T00:00:00Z","version":1,"status":"pending"},"request_id":"r"}`,
+	"POST " + apiPath + "/approval/attachments":    `{"data":{"id":"att_sample","filename":"sample.pdf","size":8,"sha256":"86edbaa24831badfa0a8b04bb410141e2ee4182b6d0014493fe262a7a331c20b","expires_at":"2026-12-03T00:00:00Z"},"request_id":"r"}`,
+
 	"POST " + apiPath + "/directory/external-identities/lookup": `{"data":[{"identity":{"provider":"YOUZAN","tenant_id":"tenant-1","namespace":"SALESMAN","external_id":"staff-9"},"binding":null}],"request_id":"r"}`,
 	"POST " + apiPath + "/directory/users/external-identities":  `{"data":[{"user_id":7,"enabled":false,"identities":[]}],"request_id":"r"}`,
 	"GET " + apiPath + "/leave/users/7":                         `{"data":{"user_id":7,"on_leave":null,"synced_at":null,"records":[],"balances":[]},"request_id":"r"}`,

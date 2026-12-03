@@ -50,7 +50,7 @@ GET 与标准发现地址。契约测试会逐项核对这份名单：服务端�
 在调用方的 Go module 目录安装当前稳定版：
 
 ```sh
-go get github.com/waywake/auth-sdk-go@v1.3.0
+go get github.com/waywake/auth-sdk-go@v1.4.0
 ```
 
 后续升级可使用 `go get github.com/waywake/auth-sdk-go@latest`，`go.mod` 会记录选定版本。
@@ -485,3 +485,13 @@ AUTH_OPENAPI_SPEC=../auth-server/docs/openapi-v1.json go test -run '^TestOpenAPI
 同时核对 scope 与事件完整词表；HTTP 测试核对鉴权和请求体，覆盖 PKCE 向量、state 边界、四类 grant、客户端认证两种方式、
 分页游标、错误码、取消、响应大小、重定向、示例回调重放、webhook 验签与 ID Token/登出令牌验签。
 更新服务契约后应同步快照并扩展相应类型和测试；客户端代码为手写维护。
+
+### 企业微信审批
+
+六个审批方法使用显式传入的机器 token。模板列表、模板详情和审批快照需要
+`approvals:read`，上传与提交需要 `approvals:write`。每个附件限 20 MiB，支持 PDF、JPEG 或 PNG。上传返回的 ID 可在 60 小时内用于本应用的提单。
+
+`CreateApproval` 在 `HTTPStatus` 中保留 200、201、202；202 表示已持久接收，仍需查询。
+超时后用 `FindApprovalByBusinessRef` 按原业务号查询。后续重放使用原键、原内容。
+`GetApproval` 返回状态版本与可空的决定证据。通过 `event.ApprovalStatusChanged()`
+读取事件中的整数标识和版本，并使用信封的 `Event.ID` 去重。
