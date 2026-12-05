@@ -283,3 +283,29 @@ func TestStoresEmptyRelationships(t *testing.T) {
 		t.Fatalf("employees=%+v, err=%v", response, err)
 	}
 }
+
+func TestStoreRegionAndEmploymentTypeAreNullable(t *testing.T) {
+	regioned := `{"id":22,"brand_id":3,"code":"SH-02","name":"上海二店","status":"open","location":"上海","region":{"id":5,"code":"EAST","name":"华东"},"version":1}`
+	unassigned := `{"id":23,"brand_id":3,"code":"SH-03","name":"上海三店","status":"open","location":"上海","region":null,"version":1}`
+	c, _ := jsonMock(t, `{"data":{"items":[`+regioned+`,`+unassigned+`],"next":"","has_more":false},"request_id":"r"}`)
+	page, err := c.ListStores(context.Background(), testMachineToken, ListStoresParams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	items := page.Data.Items
+	if len(items) != 2 || items[0].Region == nil || *items[0].Region != (StoreRegion{ID: 5, Code: "EAST", Name: "华东"}) || items[1].Region != nil {
+		t.Fatalf("stores=%+v", items)
+	}
+	partTime := strings.Replace(storeAssignmentJSON, `"employee_enabled":false`, `"employee_enabled":true,"employment_type":"part_time"`, 1)
+	partTime = strings.Replace(partTime, `"store_manager"`, `"sales_associate"`, 1)
+	unknown := strings.Replace(storeAssignmentJSON, `"employee_enabled":false`, `"employee_enabled":true,"employment_type":null`, 1)
+	c, _ = jsonMock(t, `{"data":{"items":[`+partTime+`,`+unknown+`],"evaluated_at":"2026-10-04T00:00:00Z","next_change_at":null},"request_id":"r"}`)
+	response, err := c.GetStoreEmployees(context.Background(), testMachineToken, 21)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, second := response.Data.Items[0], response.Data.Items[1]
+	if first.EmploymentType == nil || *first.EmploymentType != EmploymentPartTime || first.Positions[0].PositionCode != StorePositionSalesAssociate || second.EmploymentType != nil {
+		t.Fatalf("assignments=%+v", response.Data.Items)
+	}
+}

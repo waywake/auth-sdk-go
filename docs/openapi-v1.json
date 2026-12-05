@@ -17349,6 +17349,454 @@
           }
         }
       }
+    },
+    "/openapi/v1/attendance/checkins/query": {
+      "post": {
+        "operationId": "queryAttendanceCheckins",
+        "summary": "Query actual punches of a batch of in-range employees",
+        "description": "Machine Bearer only; the named scope is required and is not implied by directory:read or leave:read. The current directory range is rechecked on every request; employees outside it, departed or unknown are omitted from employees and records alike, exactly as if they did not exist. An unconfigured synchronization answers 503. Every page repeats employees for the whole window; records are paginated with an opaque cursor bound to the query. Facts only: shift matching, cross-store attribution, lateness, absence and whole/partial-shift trip coverage are the consumer's decisions. A punch is selected when from <= checkin_at < to and ordered by (checkin_at, record_id). Missed-punch placeholders, location, photos, notes and device data are never published.",
+        "security": [
+          {
+            "machineBearer": [
+              "attendance:checkins:read"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Invalid request, scope, grant or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid client or token, or a login that no longer passes admission; WWW-Authenticate is included",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "HTTPS, application IP, scope or directory range refused access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The named object is outside this application or does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The object already exists, is still referenced, or the settings revision is stale",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Shared rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "const": 60
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable; access refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceCheckinPageResponse"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttendanceQuery"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/openapi/v1/attendance/trips/query": {
+      "post": {
+        "operationId": "queryAttendanceTrips",
+        "summary": "Query business trips of a batch of in-range employees",
+        "description": "Machine Bearer only; the named scope is required and is not implied by directory:read or leave:read. The current directory range is rechecked on every request; employees outside it, departed or unknown are omitted from employees and records alike, exactly as if they did not exist. An unconfigured synchronization answers 503. Every page repeats employees for the whole window; records are paginated with an opaque cursor bound to the query. Facts only: shift matching, cross-store attribution, lateness, absence and whole/partial-shift trip coverage are the consumer's decisions. A trip is selected when its interval intersects [from, to), so a trip submitted in one month and continuing into the next is returned for both; a half-day trip's interval is its halves in the deployment zone. Every status is published, including rejected, withdrawn and revoked-after-approval. Reasons and attachments are never published.",
+        "security": [
+          {
+            "machineBearer": [
+              "attendance:trips:read"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Invalid request, scope, grant or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid client or token, or a login that no longer passes admission; WWW-Authenticate is included",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "HTTPS, application IP, scope or directory range refused access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The named object is outside this application or does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The object already exists, is still referenced, or the settings revision is stale",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Shared rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "const": 60
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable; access refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceTripPageResponse"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttendanceQuery"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -18883,7 +19331,9 @@
                 "stores:delivery:read",
                 "stores:members:read",
                 "approvals:read",
-                "approvals:write"
+                "approvals:write",
+                "attendance:checkins:read",
+                "attendance:trips:read"
               ]
             }
           },
@@ -21536,6 +21986,368 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/ApprovalAttachment"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "AttendanceQuery": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "user_ids",
+          "from",
+          "to"
+        ],
+        "properties": {
+          "user_ids": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4294967295
+            },
+            "description": "Auth employee IDs; duplicates are removed in input order"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Inclusive start; RFC 3339 with an explicit offset (Z or ±hh:mm)"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Exclusive end; after from and at most 62 days later"
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 512,
+            "description": "next_cursor of the previous page; bound to the same user_ids, from and to"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "Records per page; 0 or absent means 200"
+          }
+        }
+      },
+      "AttendanceRange": {
+        "type": "object",
+        "required": [
+          "from",
+          "to",
+          "synced_at"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "synced_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Oldest synchronization among the range's days"
+          }
+        }
+      },
+      "AttendanceCoverage": {
+        "type": "object",
+        "required": [
+          "user_id",
+          "coverage",
+          "complete_ranges",
+          "synced_at",
+          "last_synced_at"
+        ],
+        "properties": {
+          "user_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "coverage": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "partial",
+              "none"
+            ],
+            "description": "complete: the whole window was synchronized, so an absent record is a fact; partial: only complete_ranges were; none: not synchronized yet"
+          },
+          "complete_ranges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceRange"
+            },
+            "description": "Maximal completely synchronized parts of the window, clipped to [from, to)"
+          },
+          "synced_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Oldest synchronization among the covered part; null when coverage is none"
+          },
+          "last_synced_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Most recent successful synchronization of this fact for the employee, any day; null if never"
+          }
+        },
+        "description": "One entry per visible requested employee, in request order; invisible, departed and unknown employees are omitted"
+      },
+      "AttendanceCheckin": {
+        "type": "object",
+        "required": [
+          "record_id",
+          "user_id",
+          "checkin_at",
+          "checkin_type",
+          "category"
+        ],
+        "properties": {
+          "record_id": {
+            "type": "string",
+            "pattern": "^ck_[0-9a-f]{32}$",
+            "description": "Stable identifier derived from user_id, checkin_at and checkin_type; repeated synchronization never changes it"
+          },
+          "user_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "checkin_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Actual punch instant, second precision"
+          },
+          "checkin_type": {
+            "type": "string",
+            "description": "Upstream checkin_type verbatim, e.g. 上班打卡, 下班打卡, 外出打卡"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "on_duty",
+              "off_duty",
+              "outside",
+              "record",
+              "other"
+            ]
+          }
+        }
+      },
+      "AttendanceTrip": {
+        "type": "object",
+        "required": [
+          "approval_id",
+          "item_id",
+          "user_id",
+          "status",
+          "precision",
+          "start_at",
+          "end_at",
+          "start_date",
+          "start_half",
+          "end_date",
+          "end_half",
+          "duration_seconds",
+          "submitted_at"
+        ],
+        "properties": {
+          "approval_id": {
+            "type": "string",
+            "description": "WeCom sp_no"
+          },
+          "item_id": {
+            "type": "string",
+            "description": "Attendance control id; table rows are id:row:child-id"
+          },
+          "user_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "status": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3,
+              4,
+              6,
+              7,
+              10
+            ],
+            "description": "WeCom sp_status: 1 pending, 2 approved, 3 rejected, 4 withdrawn, 6 revoked after approval, 7 deleted, 10 paid; only 2 is an approved trip"
+          },
+          "precision": {
+            "type": "string",
+            "enum": [
+              "hour",
+              "halfday"
+            ]
+          },
+          "start_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "hour precision only: inclusive start"
+          },
+          "end_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "hour precision only: exclusive end"
+          },
+          "start_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "halfday precision only: first date"
+          },
+          "start_half": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "am",
+              "pm",
+              null
+            ],
+            "description": "halfday precision only: am starts the morning, pm the afternoon"
+          },
+          "end_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "halfday precision only: last date (inclusive)"
+          },
+          "end_half": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "am",
+              "pm",
+              null
+            ],
+            "description": "halfday precision only: am ends at noon, pm at the end of the day"
+          },
+          "duration_seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Upstream new_duration"
+          },
+          "submitted_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "A half-day trip carries no hour-level times; interpreting halves against shifts is the consumer's decision"
+      },
+      "AttendanceCheckinPage": {
+        "type": "object",
+        "required": [
+          "employees",
+          "records",
+          "next_cursor"
+        ],
+        "properties": {
+          "employees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceCoverage"
+            }
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceCheckin"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "AttendanceTripPage": {
+        "type": "object",
+        "required": [
+          "employees",
+          "records",
+          "next_cursor"
+        ],
+        "properties": {
+          "employees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceCoverage"
+            }
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceTrip"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "AttendanceCheckinPageResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "request_id"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AttendanceCheckinPage"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "AttendanceTripPageResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "request_id"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AttendanceTripPage"
           },
           "request_id": {
             "type": "string"

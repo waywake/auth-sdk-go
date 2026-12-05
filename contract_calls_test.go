@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 )
 
 // contractCalls exercises every operation the SDK covers. Each call goes
@@ -171,6 +172,14 @@ var contractCalls = []struct {
 		_, err := c.ListDirectoryEmployeeExternalIdentities(ctx, testMachineToken, []int64{7, 8})
 		return nil, err
 	}},
+	{"attendance/checkins/query", func(_ *testing.T, c *Client, ctx context.Context) ([]*http.Request, error) {
+		_, err := c.QueryAttendanceCheckins(ctx, testMachineToken, contractAttendanceQuery())
+		return nil, err
+	}},
+	{"attendance/trips/query", func(_ *testing.T, c *Client, ctx context.Context) ([]*http.Request, error) {
+		_, err := c.QueryAttendanceTrips(ctx, testMachineToken, contractAttendanceQuery())
+		return nil, err
+	}},
 	{"leave/users/{id}", func(_ *testing.T, c *Client, ctx context.Context) ([]*http.Request, error) {
 		_, err := c.GetEmployeeLeave(ctx, testMachineToken, 7)
 		return nil, err
@@ -322,6 +331,8 @@ var contractResponses = map[string]string{
 
 	"POST " + apiPath + "/directory/external-identities/lookup": `{"data":[{"identity":{"provider":"YOUZAN","tenant_id":"tenant-1","namespace":"SALESMAN","external_id":"staff-9"},"binding":null}],"request_id":"r"}`,
 	"POST " + apiPath + "/directory/users/external-identities":  `{"data":[{"user_id":7,"enabled":false,"identities":[]}],"request_id":"r"}`,
+	"POST " + apiPath + "/attendance/checkins/query":            `{"data":{"employees":[{"user_id":7,"coverage":"none","complete_ranges":[],"synced_at":null,"last_synced_at":null}],"records":[],"next_cursor":null},"request_id":"r"}`,
+	"POST " + apiPath + "/attendance/trips/query":               `{"data":{"employees":[],"records":[],"next_cursor":null},"request_id":"r"}`,
 	"GET " + apiPath + "/leave/users/7":                         `{"data":{"user_id":7,"on_leave":null,"synced_at":null,"records":[],"balances":[]},"request_id":"r"}`,
 	"GET " + apiPath + "/stores":                                `{"data":{"items":[],"next":"","has_more":false},"request_id":"r"}`,
 	"GET " + apiPath + "/stores/101":                            `{"data":{"id":101,"brand_id":3,"code":"SH001","name":"上海门店","status":"open","location":"上海","version":1},"request_id":"r"}`,
@@ -415,4 +426,9 @@ func synthetic(method, target string, form url.Values) (*http.Request, error) {
 		r.Header.Set("Content-Type", contentType)
 	}
 	return r, nil
+}
+
+func contractAttendanceQuery() AttendanceQuery {
+	from := time.Date(2026, 12, 1, 0, 0, 0, 0, time.FixedZone("CST", 8*3600))
+	return AttendanceQuery{UserIDs: []int64{7, 8}, From: from, To: from.AddDate(0, 1, 0), Limit: 200, Cursor: "opaque"}
 }

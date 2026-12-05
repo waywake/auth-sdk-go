@@ -5,7 +5,7 @@
 
 ## 接口范围
 
-SDK 覆盖公开 OpenAPI v1 全部 49 个后端操作（当前规范 74 个操作，排除 19 个管理端操作、
+SDK 覆盖公开 OpenAPI v1 全部 57 个后端操作（当前规范 82 个操作，排除 19 个管理端操作、
 4 个 SAML 浏览器协议操作与 2 个等价别名）。
 
 | SDK 方法 | 服务端接口 | 身份 / scope |
@@ -31,6 +31,8 @@ SDK 覆盖公开 OpenAPI v1 全部 49 个后端操作（当前规范 74 个操�
 | `ListStores` / `GetStore` / `LookupExternalStores` | `/stores*` | 机器 token + `stores:read` |
 | `GetStoreReceivingAddress` | `/stores/{id}/receiving-address` | `stores:read` + `stores:delivery:read` |
 | `GetStoreEmployees` / `GetEmployeeStores` | `/stores/{id}/employees`、`/directory/users/{id}/stores` | `stores:read` + `stores:members:read` + `directory:read` |
+| `QueryAttendanceCheckins` | `POST /openapi/v1/attendance/checkins/query` | 机器 token + `attendance:checkins:read` |
+| `QueryAttendanceTrips` | `POST /openapi/v1/attendance/trips/query` | 机器 token + `attendance:trips:read` |
 | `ListAppRoles` / `CreateAppRole` / `DeleteAppRole` | `/iam/roles*` | `iam:read` / `iam:write` |
 | `ListAppPermissions` / `CreateAppPermission` / `UpdateAppPermission` / `DeleteAppPermission` | `/iam/permissions*` | `iam:read` / `iam:write` |
 | `LinkRolePermission` / `UnlinkRolePermission` | `/iam/roles/{id}/permissions*` | `iam:write` |
@@ -100,11 +102,12 @@ if err != nil {
 | 取得方式 | 浏览器授权码 / 刷新 / 企业微信小程序 | `client_credentials` |
 | 前缀 | `oat_` | `oam_` |
 | 有效期 | 最长 86400 秒，持续授权会话绝对上限 72 小时 | 86400 秒 |
-| 可用接口 | `/me*`、`/userinfo` | `/machine/*`、`/directory/*`、`/leave/*`、`/stores/*`、`/iam/*`、`/events`、`/audit/*` |
+| 可用接口 | `/me*`、`/userinfo` | `/machine/*`、`/directory/*`、`/leave/*`、`/stores/*`、`/attendance/*`、`/iam/*`、`/events`、`/audit/*` |
 
 两套 scope 互不通用：人员 scope 为 `profile:read`、`permissions:read`、`permissions:check`、`openid`、
 `profile`、`email`，机器 scope 为 `directory:read`、`leave:read`、`iam:read`、`iam:write`、`events:read`、`audit:read`、
-`stores:read`、`stores:delivery:read`、`stores:members:read`。新增能力需要管理员显式授予。
+`stores:read`、`stores:delivery:read`、`stores:members:read`、`approvals:read`、`approvals:write`、
+`attendance:checkins:read`、`attendance:trips:read`。新增能力需要管理员显式授予，各 scope 互不蕴含。
 SDK 会拒绝把机器 scope 传给授权请求、把人员 scope 传给 `ClientCredentials`，以及把 `oat_` 交给机器接口
 （反之亦然）；真正的 scope 判定始终在服务端。
 
@@ -354,6 +357,42 @@ bindings, err := client.LookupExternalStores(ctx, machineToken, []auth.ExternalS
 未配置收货地址时 `address.Data == nil`；员工的 `PrimaryStore == nil` 仅表示没有可见主店。
 任职与岗位按响应中的 `EvaluatedAt` 评估，可能禁用的员工仍保留关系；关系本身不授予 IAM 权限。
 门店游标绑定应用、过滤条件与策略版本，过滤或策略变化后应从头读取。当前服务端不发布门店事件。
+`Store.Region` 在门店未划分区域时为 `nil`；`StoreAssignment.EmploymentType` 为 `full_time`/`part_time`，
+未登记时为 `nil`（`receiving_contact` 关系恒为 `nil`）。门店岗位代码为 `StorePosition*` 五个常量
+（店经理、副店经理、资深零售顾问、零售顾问、零售顾问实习生）；兼职只能任零售顾问。区域岗位
+（区域经理、区域销售经理）不会出现在门店任职里。遇到未知的新岗位代码应原样保留而不是报错。
+
+### 企业微信考勤：实际打卡与出差
+
+```go
+// 每次最多 100 名员工、窗口 [From, To) 不超过 62 天；From/To 带时区偏移发送。
+shanghai := time.FixedZone("Asia/Shanghai", 8*3600)
+from := time.Date(2026, 12, 1, 0, 0, 0, 0, shanghai)
+query := auth.AttendanceQuery{UserIDs: []int64{7, 9}, From: from, To: from.AddDate(0, 1, 0), Limit: 1000}
+for {
+    page, err := client.QueryAttendanceCheckins(ctx, machineToken, query) // attendance:checkins:read
+    if err != nil { return err }
+    // page.Data.Employees：每个可见员工一条覆盖度，每页重复；page.Data.Records：按时间排序的打卡。
+    if page.Data.NextCursor == nil { break }
+    query.Cursor = *page.Data.NextCursor // 其余字段必须保持不变
+}
+trips, err := client.QueryAttendanceTrips(ctx, machineToken, auth.AttendanceQuery{UserIDs: []int64{7}, From: from, To: from.AddDate(0, 1, 0)})
+```
+
+两个接口使用独立 scope，`directory:read` 与 `leave:read` 都不蕴含它们；员工可见性同时受应用目录
+范围限制，范围外员工与不存在的 ID 一样被省略，不会报错。
+
+- 覆盖度：`complete` 表示整个窗口已完整同步，没有记录就是没有；`partial` 只有 `CompleteRanges`
+  内可作事实；`none` 表示从未同步、同步失败或被诊断阻断，此时缺记录不能当作缺勤。`SyncedAt`
+  是已覆盖部分中最旧的同步时间，`LastSyncedAt` 是该员工最近一次成功同步，可用来判断新鲜度。
+- 打卡：`RecordID` 由员工、打卡秒与打卡类型派生，重复同步不变，可作去重键；`CheckinType`
+  原样保留企业微信文案，`Category` 为归一分类。不返回地点、照片、备注等字段。
+- 出差：按区间相交选取，跨月出差在两个月都会返回。`Status` 原样发布企业微信审批状态，只有
+  `TripStatusApproved` 生效；驳回、撤销、通过后撤销都会在下次同步后更新。`Precision` 为 `hour`
+  时只有 `StartAt`/`EndAt`；为 `halfday` 时只有 `StartDate`/`StartHalf`、`EndDate`/`EndHalf`（含端点），
+  SDK 不会补造小时。
+- SDK 在发送前校验输入，并拒绝不一致的响应（未请求的员工、覆盖度乱序、精度字段矛盾、
+  打卡超出窗口），以 `ErrInvalidResponse` 返回。服务未配置或读取失败时为 503 `temporarily_unavailable`。
 
 ### webhook 验签
 

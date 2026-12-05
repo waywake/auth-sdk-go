@@ -1,6 +1,7 @@
 package auth_test
 
 import (
+	"context"
 	"fmt"
 	"time"
 
@@ -51,4 +52,40 @@ func ExampleVerifyWebhookSignature() {
 	// v1=af8f6d9f03d42a8676cc6a23587da4550e5701e3c3875d10d25f6a864032e0ca
 	// true
 	// false
+}
+
+// Reading one month of punches for a batch of employees: repeat the identical
+// query with the previous NextCursor until it is nil, and use Coverage to tell
+// a synchronized empty day from a day that was never synchronized. The example
+// needs a live server and is compiled, not run.
+func ExampleClient_QueryAttendanceCheckins() {
+	ctx := context.Background()
+	client, err := auth.NewClient(auth.Config{BaseURL: "https://auth.example.com", ClientID: 42})
+	if err != nil {
+		panic(err)
+	}
+	machineToken := "" // From ClientCredentials with auth.ScopeAttendanceCheckinsRead.
+	shanghai := time.FixedZone("Asia/Shanghai", 8*3600)
+	from := time.Date(2026, 12, 1, 0, 0, 0, 0, shanghai)
+	query := auth.AttendanceQuery{UserIDs: []int64{7, 9}, From: from, To: from.AddDate(0, 1, 0), Limit: auth.MaxAttendanceLimit}
+	for {
+		page, err := client.QueryAttendanceCheckins(ctx, machineToken, query)
+		if err != nil {
+			panic(err)
+		}
+		for _, employee := range page.Data.Employees {
+			if employee.Coverage != auth.AttendanceCoverageComplete {
+				// Only employee.CompleteRanges are facts; elsewhere a missing
+				// punch is unknown, not an absence.
+				fmt.Println(employee.UserID, employee.Coverage, len(employee.CompleteRanges))
+			}
+		}
+		for _, punch := range page.Data.Records {
+			fmt.Println(punch.RecordID, punch.UserID, punch.CheckinAt.In(shanghai), punch.Category)
+		}
+		if page.Data.NextCursor == nil {
+			break
+		}
+		query.Cursor = *page.Data.NextCursor
+	}
 }

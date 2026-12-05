@@ -50,8 +50,15 @@ const (
 	ScopeStoresDeliveryRead Scope = "stores:delivery:read"
 	// ScopeStoresMembersRead reads assignments within both store and directory ranges.
 	ScopeStoresMembersRead Scope = "stores:members:read"
-	ScopeApprovalsRead     Scope = "approvals:read"
-	ScopeApprovalsWrite    Scope = "approvals:write"
+	// ScopeApprovalsRead and ScopeApprovalsWrite drive the WeCom approval proxy.
+	ScopeApprovalsRead  Scope = "approvals:read"
+	ScopeApprovalsWrite Scope = "approvals:write"
+	// ScopeAttendanceCheckinsRead reads actual WeCom punches inside the
+	// directory range. It is independent of every other scope.
+	ScopeAttendanceCheckinsRead Scope = "attendance:checkins:read"
+	// ScopeAttendanceTripsRead reads WeCom business-trip approvals inside the
+	// directory range. It is independent of every other scope.
+	ScopeAttendanceTripsRead Scope = "attendance:trips:read"
 )
 
 // Machine reports whether the scope belongs to the machine vocabulary. The two
@@ -59,7 +66,8 @@ const (
 func (s Scope) Machine() bool {
 	switch s {
 	case ScopeDirectoryRead, ScopeLeaveRead, ScopeIAMRead, ScopeIAMWrite, ScopeEventsRead, ScopeAuditRead,
-		ScopeStoresRead, ScopeStoresDeliveryRead, ScopeStoresMembersRead, ScopeApprovalsRead, ScopeApprovalsWrite:
+		ScopeStoresRead, ScopeStoresDeliveryRead, ScopeStoresMembersRead,
+		ScopeApprovalsRead, ScopeApprovalsWrite, ScopeAttendanceCheckinsRead, ScopeAttendanceTripsRead:
 		return true
 	default:
 		return false
@@ -71,7 +79,8 @@ func (s Scope) valid() bool {
 	case ScopeProfileRead, ScopePermissionsRead, ScopePermissionsCheck,
 		ScopeOpenID, ScopeProfile, ScopeEmail,
 		ScopeDirectoryRead, ScopeLeaveRead, ScopeIAMRead, ScopeIAMWrite, ScopeEventsRead, ScopeAuditRead,
-		ScopeStoresRead, ScopeStoresDeliveryRead, ScopeStoresMembersRead, ScopeApprovalsRead, ScopeApprovalsWrite:
+		ScopeStoresRead, ScopeStoresDeliveryRead, ScopeStoresMembersRead,
+		ScopeApprovalsRead, ScopeApprovalsWrite, ScopeAttendanceCheckinsRead, ScopeAttendanceTripsRead:
 		return true
 	default:
 		return false
@@ -87,7 +96,8 @@ func UserScopeVocabulary() []Scope {
 // MachineScopeVocabulary returns the machine scope vocabulary.
 func MachineScopeVocabulary() []Scope {
 	return []Scope{ScopeDirectoryRead, ScopeLeaveRead, ScopeIAMRead, ScopeIAMWrite, ScopeEventsRead, ScopeAuditRead,
-		ScopeStoresRead, ScopeStoresDeliveryRead, ScopeStoresMembersRead, ScopeApprovalsRead, ScopeApprovalsWrite}
+		ScopeStoresRead, ScopeStoresDeliveryRead, ScopeStoresMembersRead,
+		ScopeApprovalsRead, ScopeApprovalsWrite, ScopeAttendanceCheckinsRead, ScopeAttendanceTripsRead}
 }
 
 // GrantType is one grant the token endpoint serves. An application is
@@ -415,7 +425,8 @@ func EventTypes() []EventType {
 		EventGroupMemberAdded, EventGroupMemberRemoved,
 		EventAuthorizationGranted, EventAuthorizationExpired, EventAuthorizationRevoked,
 		EventAuthorizationExpirySet,
-		EventAppDisabled, EventAppEnabled, EventSessionRevoked, EventCredentialChanged, EventApprovalStatusChanged,
+		EventAppDisabled, EventAppEnabled, EventSessionRevoked, EventCredentialChanged,
+		EventApprovalStatusChanged,
 	}
 }
 

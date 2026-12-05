@@ -21,15 +21,25 @@ const (
 	StoreStatusClosed    StoreStatus = "closed"
 )
 
+// StoreRegion is a company operating region: single level and possibly
+// spanning brands. It never widens the application's store range.
+type StoreRegion struct {
+	ID   int64  `json:"id"`
+	Code string `json:"code"`
+	Name string `json:"name"`
+}
+
 // Store describes a store inside the application's current brand/store range.
+// Region is nil while the store is not assigned to a region.
 type Store struct {
-	ID       int64       `json:"id"`
-	BrandID  int64       `json:"brand_id"`
-	Code     string      `json:"code"`
-	Name     string      `json:"name"`
-	Status   StoreStatus `json:"status"`
-	Location string      `json:"location"`
-	Version  int64       `json:"version"`
+	ID       int64        `json:"id"`
+	BrandID  int64        `json:"brand_id"`
+	Region   *StoreRegion `json:"region"`
+	Code     string       `json:"code"`
+	Name     string       `json:"name"`
+	Status   StoreStatus  `json:"status"`
+	Location string       `json:"location"`
+	Version  int64        `json:"version"`
 }
 
 // StorePage uses an opaque cursor rather than Page's numeric keyset cursor.
@@ -52,9 +62,28 @@ type StoreReceivingAddress struct {
 	Version                 int64  `json:"version"`
 }
 
+// Store position codes. Part-time employees only hold
+// StorePositionSalesAssociate. Area positions are never store positions.
+const (
+	StorePositionStoreManager           = "store_manager"            // 店经理
+	StorePositionDeputyStoreManager     = "deputy_store_manager"     // 副店经理
+	StorePositionSeniorRetailConsultant = "senior_retail_consultant" // 资深零售顾问
+	StorePositionSalesAssociate         = "sales_associate"          // 零售顾问
+	StorePositionRetailConsultantIntern = "retail_consultant_intern" // 零售顾问实习生
+)
+
+// EmploymentType is the employee's current company-wide employment type.
+type EmploymentType string
+
+const (
+	EmploymentFullTime EmploymentType = "full_time"
+	EmploymentPartTime EmploymentType = "part_time"
+)
+
 // StorePosition is an employee's active position within a store assignment.
-// PositionCode is store_manager or sales_associate. Periods include StartedAt
-// and exclude EndedAt; a nil EndedAt has no scheduled end.
+// PositionCode is one of the StorePosition* codes; treat an unknown future
+// code as an opaque value. Periods include StartedAt and exclude EndedAt; a
+// nil EndedAt has no scheduled end.
 type StorePosition struct {
 	ID           int64      `json:"id"`
 	PositionCode string     `json:"position_code"`
@@ -64,15 +93,18 @@ type StorePosition struct {
 
 // StoreAssignment is a visible employee relationship at EvaluatedAt. Kind is
 // employment or receiving_contact; AssignmentType is primary or secondment for
-// employment and empty for receiving_contact. Disabled employees can remain in
-// the result, while departed employees are omitted. Positions is always an
-// array and is empty for receiving contacts.
+// employment and empty for receiving_contact. EmploymentType is the employee's
+// current company-wide type on employment relationships and nil on
+// receiving_contact. Disabled employees can remain in the result, while
+// departed employees are omitted. Positions is always an array and is empty
+// for receiving contacts.
 type StoreAssignment struct {
 	ID              int64           `json:"id"`
 	StoreID         int64           `json:"store_id"`
 	UserID          int64           `json:"user_id"`
 	Kind            string          `json:"kind"`
 	AssignmentType  string          `json:"assignment_type"`
+	EmploymentType  *EmploymentType `json:"employment_type"`
 	StartedAt       time.Time       `json:"started_at"`
 	EndedAt         *time.Time      `json:"ended_at"`
 	Positions       []StorePosition `json:"positions"`
