@@ -59,6 +59,8 @@ const (
 	// ScopeAttendanceTripsRead reads WeCom business-trip approvals inside the
 	// directory range. It is independent of every other scope.
 	ScopeAttendanceTripsRead Scope = "attendance:trips:read"
+	ScopePlatformRead        Scope = "platform:read"
+	ScopePlatformWrite       Scope = "platform:write"
 )
 
 // Machine reports whether the scope belongs to the machine vocabulary. The two
@@ -67,7 +69,7 @@ func (s Scope) Machine() bool {
 	switch s {
 	case ScopeDirectoryRead, ScopeLeaveRead, ScopeIAMRead, ScopeIAMWrite, ScopeEventsRead, ScopeAuditRead,
 		ScopeStoresRead, ScopeStoresDeliveryRead, ScopeStoresMembersRead,
-		ScopeApprovalsRead, ScopeApprovalsWrite, ScopeAttendanceCheckinsRead, ScopeAttendanceTripsRead:
+		ScopeApprovalsRead, ScopeApprovalsWrite, ScopeAttendanceCheckinsRead, ScopeAttendanceTripsRead, ScopePlatformRead, ScopePlatformWrite:
 		return true
 	default:
 		return false
@@ -80,7 +82,7 @@ func (s Scope) valid() bool {
 		ScopeOpenID, ScopeProfile, ScopeEmail,
 		ScopeDirectoryRead, ScopeLeaveRead, ScopeIAMRead, ScopeIAMWrite, ScopeEventsRead, ScopeAuditRead,
 		ScopeStoresRead, ScopeStoresDeliveryRead, ScopeStoresMembersRead,
-		ScopeApprovalsRead, ScopeApprovalsWrite, ScopeAttendanceCheckinsRead, ScopeAttendanceTripsRead:
+		ScopeApprovalsRead, ScopeApprovalsWrite, ScopeAttendanceCheckinsRead, ScopeAttendanceTripsRead, ScopePlatformRead, ScopePlatformWrite:
 		return true
 	default:
 		return false
@@ -97,7 +99,7 @@ func UserScopeVocabulary() []Scope {
 func MachineScopeVocabulary() []Scope {
 	return []Scope{ScopeDirectoryRead, ScopeLeaveRead, ScopeIAMRead, ScopeIAMWrite, ScopeEventsRead, ScopeAuditRead,
 		ScopeStoresRead, ScopeStoresDeliveryRead, ScopeStoresMembersRead,
-		ScopeApprovalsRead, ScopeApprovalsWrite, ScopeAttendanceCheckinsRead, ScopeAttendanceTripsRead}
+		ScopeApprovalsRead, ScopeApprovalsWrite, ScopeAttendanceCheckinsRead, ScopeAttendanceTripsRead, ScopePlatformRead, ScopePlatformWrite}
 }
 
 // GrantType is one grant the token endpoint serves. An application is
@@ -303,6 +305,10 @@ type GroupRef struct {
 // DirectoryUser is one employee inside the application's directory range. Only
 // the in-scope organization relations are returned.
 type DirectoryUser struct {
+	// HWMCID is nil when unbound or platform:read was not requested.
+	HWMCID *int64 `json:"hwmc_id"`
+	// Enable is 1 for enabled employees and 0 for disabled employees.
+	Enable      int             `json:"enable"`
 	ID          int64           `json:"id"`
 	Username    string          `json:"username"`
 	Name        string          `json:"name"`

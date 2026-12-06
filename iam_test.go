@@ -234,7 +234,7 @@ func TestInvalidIAMResponses(t *testing.T) {
 	if !errors.As(err, &apiErr) || apiErr.StatusCode != 409 || apiErr.Code != ErrorConflict {
 		t.Fatalf("err=%v", err)
 	}
-	if !reflect.DeepEqual(MachineScopeVocabulary(), []Scope{ScopeDirectoryRead, ScopeLeaveRead, ScopeIAMRead, ScopeIAMWrite, ScopeEventsRead, ScopeAuditRead, ScopeStoresRead, ScopeStoresDeliveryRead, ScopeStoresMembersRead, ScopeApprovalsRead, ScopeApprovalsWrite, ScopeAttendanceCheckinsRead, ScopeAttendanceTripsRead}) {
+	if !reflect.DeepEqual(MachineScopeVocabulary(), []Scope{ScopeDirectoryRead, ScopeLeaveRead, ScopeIAMRead, ScopeIAMWrite, ScopeEventsRead, ScopeAuditRead, ScopeStoresRead, ScopeStoresDeliveryRead, ScopeStoresMembersRead, ScopeApprovalsRead, ScopeApprovalsWrite, ScopeAttendanceCheckinsRead, ScopeAttendanceTripsRead, ScopePlatformRead, ScopePlatformWrite}) {
 		t.Fatal("machine scope vocabulary")
 	}
 }

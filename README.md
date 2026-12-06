@@ -5,7 +5,7 @@
 
 ## 接口范围
 
-SDK 覆盖公开 OpenAPI v1 全部 57 个后端操作（当前规范 82 个操作，排除 19 个管理端操作、
+SDK 覆盖公开 OpenAPI v1 全部 60 个后端操作（当前规范 85 个操作，排除 19 个管理端操作、
 4 个 SAML 浏览器协议操作与 2 个等价别名）。
 
 | SDK 方法 | 服务端接口 | 身份 / scope |
@@ -25,6 +25,8 @@ SDK 覆盖公开 OpenAPI v1 全部 57 个后端操作（当前规范 82 个操�
 | `CheckCurrentPermission` / `CheckCurrentPermissions` | `/me/permissions/check`、`check-batch` | Bearer + `permissions:check` |
 | `GetMachineIdentity` / `GetMachineScopes` | `/machine/me`、`/machine/me/permissions` | 机器 token（无需 scope） |
 | `ListDirectoryUsers` / `GetDirectoryUser` / `ListDirectoryUserDepartments` / `ListDirectoryUserGroups` | `/directory/users*` | 机器 token + `directory:read` |
+| `GetDirectoryUserByPlatformID` / `GetDirectoryUserByUsername` | POST `/directory/users/by-platform-id`、`/directory/users/by-username` | `directory:read` + `platform:read` |
+| `BindEmployeePlatformID` | POST `/directory/users/bind-platform-id` | 上述两项 + `platform:write` |
 | `ListDirectoryDepartments` / `ListDirectoryDepartmentMembers` / `ListDirectoryGroups` / `ListDirectoryGroupMembers` | `/directory/*` | 机器 token + `directory:read` |
 | `LookupDirectoryExternalIdentities` / `ListDirectoryEmployeeExternalIdentities` | `/directory/external-identities/lookup`、`/directory/users/external-identities` | 机器 token + `directory:read` |
 | `GetEmployeeLeave` | `/leave/users/{id}` | 机器 token + `leave:read` |
@@ -52,7 +54,7 @@ GET 与标准发现地址。契约测试会逐项核对这份名单：服务端�
 在调用方的 Go module 目录安装当前稳定版：
 
 ```sh
-go get github.com/waywake/auth-sdk-go@v1.4.0
+go get github.com/waywake/auth-sdk-go@v1.6.0
 ```
 
 后续升级可使用 `go get github.com/waywake/auth-sdk-go@latest`，`go.mod` 会记录选定版本。
@@ -105,7 +107,7 @@ if err != nil {
 | 可用接口 | `/me*`、`/userinfo` | `/machine/*`、`/directory/*`、`/leave/*`、`/stores/*`、`/attendance/*`、`/iam/*`、`/events`、`/audit/*` |
 
 两套 scope 互不通用：人员 scope 为 `profile:read`、`permissions:read`、`permissions:check`、`openid`、
-`profile`、`email`，机器 scope 为 `directory:read`、`leave:read`、`iam:read`、`iam:write`、`events:read`、`audit:read`、
+`profile`、`email`，机器 scope 为 `directory:read`、`platform:read`、`platform:write`、`leave:read`、`iam:read`、`iam:write`、`events:read`、`audit:read`、
 `stores:read`、`stores:delivery:read`、`stores:members:read`、`approvals:read`、`approvals:write`、
 `attendance:checkins:read`、`attendance:trips:read`。新增能力需要管理员显式授予，各 scope 互不蕴含。
 SDK 会拒绝把机器 scope 传给授权请求、把人员 scope 传给 `ClientCredentials`，以及把 `oat_` 交给机器接口
@@ -499,15 +501,20 @@ client, err := auth.NewClient(auth.Config{
 
 ## 契约与验证
 
-基于 `../auth-server` 提交 `58e6753f65225144d7bdd182d376aeeb4ab7f6c8`（2026-10-04 核对）的：
+服务端契约来自 [Auth #67](https://github.com/waywake/auth-server/pull/67)。
 
 - `docs/openapi-v1.json`：OpenAPI 3.1（info.version 1.2.0）；原样快照位于
   [docs/openapi-v1.json](docs/openapi-v1.json)。
 - `docs/openapi.md`、`internal/openapi/http/*`、`internal/openapi/domain/*`：协议说明和当前行为。
 
-本次新增 9 个后端操作：外部员工身份查询 2 个、假期查询 1 个、门店目录与任职查询 6 个。
-机器 scope 扩展到 9 个，事件新增 `external_identity.changed`，收货地址包含可选送货时间要求。
-既有方法保持兼容。服务端此次扩展仍沿用 `info.version: 1.2.0`，以提交与快照内容定位契约。
+v1.6.0 新增三种平台身份操作。目录范围不变，未找到和范围外均为 404。
+按 Auth 员工 ID 查询使用 `GetDirectoryUser(ctx, token, userID)`，通过 `Data.HWMCID` 获取平台号。
+未绑定或缺少平台读取权限时该指针为空。旧版服务也可能不返回此字段。
+`Data.Enable` 为 1 表示启用，0 表示停用或旧服务未提供此字段，不能单独用于授权。
+
+- `GetDirectoryUserByPlatformID(ctx, token, platformID)` 按平台号反查员工。
+- `GetDirectoryUserByUsername(ctx, token, username)` 按账号精确匹配，忽略大小写。
+- `BindEmployeePlatformID(ctx, token, userID, platformID)` 仅为范围内启用员工首次绑定。平台号有效范围为 1 至 2147483647。相同绑定可重试，冲突返回 409，不覆盖原绑定。
 
 ```sh
 go test ./...
