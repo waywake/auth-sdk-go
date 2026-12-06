@@ -17354,7 +17354,7 @@
       "post": {
         "operationId": "queryAttendanceCheckins",
         "summary": "Query actual punches of a batch of in-range employees",
-        "description": "Machine Bearer only; the named scope is required and is not implied by directory:read or leave:read. The current directory range is rechecked on every request; employees outside it, departed or unknown are omitted from employees and records alike, exactly as if they did not exist. An unconfigured synchronization answers 503. Every page repeats employees for the whole window; records are paginated with an opaque cursor bound to the query. Facts only: shift matching, cross-store attribution, lateness, absence and whole/partial-shift trip coverage are the consumer's decisions. A punch is selected when from <= checkin_at < to and ordered by (checkin_at, record_id). Missed-punch placeholders, location, photos, notes and device data are never published.",
+        "description": "Machine Bearer only; the named scope is required and is not implied by directory:read or leave:read. The current directory range is rechecked on every request; employees outside it, departed or unknown are omitted from employees and records alike, exactly as if they did not exist. An unconfigured synchronization answers 503. Coverage and records on a page come from the same snapshot. Every page repeats employees for the whole window; records are paginated with an opaque cursor bound to the query. Facts only: shift matching, cross-store attribution, lateness, absence and whole/partial-shift trip coverage are the consumer's decisions. Coverage for an in-progress day ends at the last successful read cutoff. A punch is selected when from <= checkin_at < to and ordered by (checkin_at, record_id). Missed-punch placeholders, location, photos, notes and device data are never published.",
         "security": [
           {
             "machineBearer": [
@@ -17578,7 +17578,7 @@
       "post": {
         "operationId": "queryAttendanceTrips",
         "summary": "Query business trips of a batch of in-range employees",
-        "description": "Machine Bearer only; the named scope is required and is not implied by directory:read or leave:read. The current directory range is rechecked on every request; employees outside it, departed or unknown are omitted from employees and records alike, exactly as if they did not exist. An unconfigured synchronization answers 503. Every page repeats employees for the whole window; records are paginated with an opaque cursor bound to the query. Facts only: shift matching, cross-store attribution, lateness, absence and whole/partial-shift trip coverage are the consumer's decisions. A trip is selected when its interval intersects [from, to), so a trip submitted in one month and continuing into the next is returned for both; a half-day trip's interval is its halves in the deployment zone. Every status is published, including rejected, withdrawn and revoked-after-approval. Reasons and attachments are never published.",
+        "description": "Machine Bearer only; the named scope is required and is not implied by directory:read or leave:read. The current directory range is rechecked on every request; employees outside it, departed or unknown are omitted from employees and records alike, exactly as if they did not exist. An unconfigured synchronization answers 503. Coverage and records on a page come from the same snapshot. Every page repeats employees for the whole window; records are paginated with an opaque cursor bound to the query. Facts only: shift matching, cross-store attribution, lateness, absence and whole/partial-shift trip coverage are the consumer's decisions. Dates outside the refreshed trip window keep their last synchronization time. A trip is selected when its interval intersects [from, to), so a trip submitted in one month and continuing into the next is returned for both; a half-day trip's interval is its halves in the WeCom time zone (UTC+8). Every status is published, including rejected, withdrawn and revoked-after-approval. Reasons and attachments are never published.",
         "security": [
           {
             "machineBearer": [
@@ -17797,6 +17797,682 @@
           }
         }
       }
+    },
+    "/openapi/v1/directory/users/by-platform-id": {
+      "post": {
+        "operationId": "getDirectoryUserByPlatformID",
+        "summary": "getDirectoryUserByPlatformID",
+        "description": "Machine token only. Exact lookup within the current directory range. Hidden or missing employees return 404. Binding requires an enabled employee, is idempotent and returns 409 on conflict.",
+        "security": [
+          {
+            "machineBearer": [
+              "directory:read",
+              "platform:read"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Invalid request, scope, grant or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid client or token, or a login that no longer passes admission; WWW-Authenticate is included",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "HTTPS, application IP, scope or directory range refused access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The named object is outside this application or does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The object already exists, is still referenced, or the settings revision is stale",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Shared rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "const": 60
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable; access refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryUserResponse"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GetDirectoryUserByPlatformIDRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/openapi/v1/directory/users/by-username": {
+      "post": {
+        "operationId": "getDirectoryUserByUsername",
+        "summary": "getDirectoryUserByUsername",
+        "description": "Machine token only. Exact lookup within the current directory range. Hidden or missing employees return 404. Binding requires an enabled employee, is idempotent and returns 409 on conflict.",
+        "security": [
+          {
+            "machineBearer": [
+              "directory:read",
+              "platform:read"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Invalid request, scope, grant or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid client or token, or a login that no longer passes admission; WWW-Authenticate is included",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "HTTPS, application IP, scope or directory range refused access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The named object is outside this application or does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The object already exists, is still referenced, or the settings revision is stale",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Shared rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "const": 60
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable; access refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryUserResponse"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GetDirectoryUserByUsernameRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/openapi/v1/directory/users/bind-platform-id": {
+      "post": {
+        "operationId": "bindEmployeePlatformID",
+        "summary": "bindEmployeePlatformID",
+        "description": "Machine token only. Exact lookup within the current directory range. Hidden or missing employees return 404. Binding requires an enabled employee, is idempotent and returns 409 on conflict.",
+        "security": [
+          {
+            "machineBearer": [
+              "directory:read",
+              "platform:read",
+              "platform:write"
+            ]
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Invalid request, scope, grant or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid client or token, or a login that no longer passes admission; WWW-Authenticate is included",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "HTTPS, application IP, scope or directory range refused access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The named object is outside this application or does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The object already exists, is still referenced, or the settings revision is stale",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Shared rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "const": 60
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable; access refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryUserResponse"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BindEmployeePlatformIDRequest"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -17847,7 +18523,11 @@
               "stores:delivery:read": "Read explicitly granted store data; delivery and members additionally require stores:read, members also requires directory:read",
               "stores:members:read": "Read explicitly granted store data; delivery and members additionally require stores:read, members also requires directory:read",
               "approvals:read": "Read application-owned approvals and templates",
-              "approvals:write": "Submit approvals and upload attachments"
+              "approvals:write": "Submit approvals and upload attachments",
+              "attendance:checkins:read": "Read actual WeCom punches of in-range employees with per-day completeness",
+              "attendance:trips:read": "Read WeCom business-trip approvals of in-range employees with completeness",
+              "platform:read": "Read in-range employee platform identifiers alongside directory:read",
+              "platform:write": "Bind an unassigned platform identifier to an enabled employee"
             }
           }
         }
@@ -18560,7 +19240,9 @@
           "name",
           "avatar",
           "departments",
-          "groups"
+          "groups",
+          "enable",
+          "hwmc_id"
         ],
         "properties": {
           "id": {
@@ -18586,6 +19268,20 @@
             "items": {
               "$ref": "#/components/schemas/GroupRef"
             }
+          },
+          "enable": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "hwmc_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Null when unbound or platform:read is absent."
           }
         }
       },
@@ -19333,7 +20029,9 @@
                 "approvals:read",
                 "approvals:write",
                 "attendance:checkins:read",
-                "attendance:trips:read"
+                "attendance:trips:read",
+                "platform:read",
+                "platform:write"
               ]
             }
           },
@@ -22353,6 +23051,54 @@
             "type": "string"
           }
         }
+      },
+      "GetDirectoryUserByPlatformIDRequest": {
+        "type": "object",
+        "required": [
+          "hwmc_id"
+        ],
+        "properties": {
+          "hwmc_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        },
+        "additionalProperties": false
+      },
+      "GetDirectoryUserByUsernameRequest": {
+        "type": "object",
+        "required": [
+          "username"
+        ],
+        "properties": {
+          "username": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          }
+        },
+        "additionalProperties": false
+      },
+      "BindEmployeePlatformIDRequest": {
+        "type": "object",
+        "required": [
+          "user_id",
+          "hwmc_id"
+        ],
+        "properties": {
+          "user_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967295
+          },
+          "hwmc_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        },
+        "additionalProperties": false
       }
     }
   },

@@ -168,6 +168,18 @@ var contractCalls = []struct {
 		_, err := c.LookupDirectoryExternalIdentities(ctx, testMachineToken, []ExternalIdentityKey{{Provider: "YOUZAN", TenantID: "tenant-1", Namespace: "SALESMAN", ExternalID: "staff-9"}})
 		return nil, err
 	}},
+	{"directory/users/by-platform-id", func(_ *testing.T, c *Client, ctx context.Context) ([]*http.Request, error) {
+		_, err := c.GetDirectoryUserByPlatformID(ctx, testMachineToken, 42)
+		return nil, err
+	}},
+	{"directory/users/by-username", func(_ *testing.T, c *Client, ctx context.Context) ([]*http.Request, error) {
+		_, err := c.GetDirectoryUserByUsername(ctx, testMachineToken, "alice")
+		return nil, err
+	}},
+	{"directory/users/bind-platform-id", func(_ *testing.T, c *Client, ctx context.Context) ([]*http.Request, error) {
+		_, err := c.BindEmployeePlatformID(ctx, testMachineToken, 7, 42)
+		return nil, err
+	}},
 	{"directory/users/external-identities", func(_ *testing.T, c *Client, ctx context.Context) ([]*http.Request, error) {
 		_, err := c.ListDirectoryEmployeeExternalIdentities(ctx, testMachineToken, []int64{7, 8})
 		return nil, err
@@ -330,6 +342,9 @@ var contractResponses = map[string]string{
 	"POST " + apiPath + "/approval/attachments":    `{"data":{"id":"att_sample","filename":"sample.pdf","size":8,"sha256":"86edbaa24831badfa0a8b04bb410141e2ee4182b6d0014493fe262a7a331c20b","expires_at":"2026-12-03T00:00:00Z"},"request_id":"r"}`,
 
 	"POST " + apiPath + "/directory/external-identities/lookup": `{"data":[{"identity":{"provider":"YOUZAN","tenant_id":"tenant-1","namespace":"SALESMAN","external_id":"staff-9"},"binding":null}],"request_id":"r"}`,
+	"POST " + apiPath + "/directory/users/by-platform-id":       `{"data":{"id":7,"username":"alice","name":"Alice","avatar":"","enable":1,"hwmc_id":42,"departments":[],"groups":[]},"request_id":"r"}`,
+	"POST " + apiPath + "/directory/users/by-username":          `{"data":{"id":7,"username":"alice","name":"Alice","avatar":"","enable":1,"hwmc_id":42,"departments":[],"groups":[]},"request_id":"r"}`,
+	"POST " + apiPath + "/directory/users/bind-platform-id":     `{"data":{"id":7,"username":"alice","name":"Alice","avatar":"","enable":1,"hwmc_id":42,"departments":[],"groups":[]},"request_id":"r"}`,
 	"POST " + apiPath + "/directory/users/external-identities":  `{"data":[{"user_id":7,"enabled":false,"identities":[]}],"request_id":"r"}`,
 	"POST " + apiPath + "/attendance/checkins/query":            `{"data":{"employees":[{"user_id":7,"coverage":"none","complete_ranges":[],"synced_at":null,"last_synced_at":null}],"records":[],"next_cursor":null},"request_id":"r"}`,
 	"POST " + apiPath + "/attendance/trips/query":               `{"data":{"employees":[],"records":[],"next_cursor":null},"request_id":"r"}`,

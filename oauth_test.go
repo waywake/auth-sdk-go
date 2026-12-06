@@ -618,11 +618,11 @@ func TestClientCredentialsExpandedMachineScopes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "directory:read leave:read iam:read iam:write events:read audit:read stores:read stores:delivery:read stores:members:read approvals:read approvals:write attendance:checkins:read attendance:trips:read"
+	want := "directory:read leave:read iam:read iam:write events:read audit:read stores:read stores:delivery:read stores:members:read approvals:read approvals:write attendance:checkins:read attendance:trips:read platform:read platform:write"
 	if form.Get("scope") != want || token.Scope != want {
 		t.Fatalf("scope request=%q response=%q", form.Get("scope"), token.Scope)
 	}
-	for _, scope := range []Scope{ScopeLeaveRead, ScopeStoresRead, ScopeStoresDeliveryRead, ScopeStoresMembersRead, ScopeApprovalsRead, ScopeApprovalsWrite, ScopeAttendanceCheckinsRead, ScopeAttendanceTripsRead} {
+	for _, scope := range []Scope{ScopeLeaveRead, ScopeStoresRead, ScopeStoresDeliveryRead, ScopeStoresMembersRead, ScopeApprovalsRead, ScopeApprovalsWrite, ScopeAttendanceCheckinsRead, ScopeAttendanceTripsRead, ScopePlatformRead, ScopePlatformWrite} {
 		t.Run(string(scope), func(t *testing.T) {
 			if _, err := c.AuthorizeURL(AuthorizeParams{RedirectURI: testRedirect, Scopes: []Scope{scope}, State: testState, CodeChallenge: testChallenge}); !errors.Is(err, ErrInvalidArgument) {
 				t.Fatalf("machine scope accepted in employee authorization: %v", err)
