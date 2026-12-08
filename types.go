@@ -59,8 +59,17 @@ const (
 	// ScopeAttendanceTripsRead reads WeCom business-trip approvals inside the
 	// directory range. It is independent of every other scope.
 	ScopeAttendanceTripsRead Scope = "attendance:trips:read"
-	ScopePlatformRead        Scope = "platform:read"
-	ScopePlatformWrite       Scope = "platform:write"
+	// ScopeAttendanceOvertimeRead reads WeCom overtime approvals inside the
+	// directory range. It is independent of every other scope.
+	ScopeAttendanceOvertimeRead Scope = "attendance:overtime:read"
+	// ScopeAttendanceOutingsRead reads WeCom outing (外出) approvals inside the
+	// directory range. It is independent of every other scope.
+	ScopeAttendanceOutingsRead Scope = "attendance:outings:read"
+	// ScopeAttendanceCorrectionsRead reads WeCom punch-correction (补卡)
+	// approvals inside the directory range. It is independent of every other scope.
+	ScopeAttendanceCorrectionsRead Scope = "attendance:corrections:read"
+	ScopePlatformRead              Scope = "platform:read"
+	ScopePlatformWrite             Scope = "platform:write"
 )
 
 // Machine reports whether the scope belongs to the machine vocabulary. The two
@@ -69,7 +78,8 @@ func (s Scope) Machine() bool {
 	switch s {
 	case ScopeDirectoryRead, ScopeLeaveRead, ScopeIAMRead, ScopeIAMWrite, ScopeEventsRead, ScopeAuditRead,
 		ScopeStoresRead, ScopeStoresDeliveryRead, ScopeStoresMembersRead,
-		ScopeApprovalsRead, ScopeApprovalsWrite, ScopeAttendanceCheckinsRead, ScopeAttendanceTripsRead, ScopePlatformRead, ScopePlatformWrite:
+		ScopeApprovalsRead, ScopeApprovalsWrite, ScopeAttendanceCheckinsRead, ScopeAttendanceTripsRead,
+		ScopeAttendanceOvertimeRead, ScopeAttendanceOutingsRead, ScopeAttendanceCorrectionsRead, ScopePlatformRead, ScopePlatformWrite:
 		return true
 	default:
 		return false
@@ -82,7 +92,8 @@ func (s Scope) valid() bool {
 		ScopeOpenID, ScopeProfile, ScopeEmail,
 		ScopeDirectoryRead, ScopeLeaveRead, ScopeIAMRead, ScopeIAMWrite, ScopeEventsRead, ScopeAuditRead,
 		ScopeStoresRead, ScopeStoresDeliveryRead, ScopeStoresMembersRead,
-		ScopeApprovalsRead, ScopeApprovalsWrite, ScopeAttendanceCheckinsRead, ScopeAttendanceTripsRead, ScopePlatformRead, ScopePlatformWrite:
+		ScopeApprovalsRead, ScopeApprovalsWrite, ScopeAttendanceCheckinsRead, ScopeAttendanceTripsRead,
+		ScopeAttendanceOvertimeRead, ScopeAttendanceOutingsRead, ScopeAttendanceCorrectionsRead, ScopePlatformRead, ScopePlatformWrite:
 		return true
 	default:
 		return false
@@ -99,7 +110,8 @@ func UserScopeVocabulary() []Scope {
 func MachineScopeVocabulary() []Scope {
 	return []Scope{ScopeDirectoryRead, ScopeLeaveRead, ScopeIAMRead, ScopeIAMWrite, ScopeEventsRead, ScopeAuditRead,
 		ScopeStoresRead, ScopeStoresDeliveryRead, ScopeStoresMembersRead,
-		ScopeApprovalsRead, ScopeApprovalsWrite, ScopeAttendanceCheckinsRead, ScopeAttendanceTripsRead, ScopePlatformRead, ScopePlatformWrite}
+		ScopeApprovalsRead, ScopeApprovalsWrite, ScopeAttendanceCheckinsRead, ScopeAttendanceTripsRead,
+		ScopeAttendanceOvertimeRead, ScopeAttendanceOutingsRead, ScopeAttendanceCorrectionsRead, ScopePlatformRead, ScopePlatformWrite}
 }
 
 // GrantType is one grant the token endpoint serves. An application is

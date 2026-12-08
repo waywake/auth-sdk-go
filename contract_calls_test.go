@@ -192,6 +192,18 @@ var contractCalls = []struct {
 		_, err := c.QueryAttendanceTrips(ctx, testMachineToken, contractAttendanceQuery())
 		return nil, err
 	}},
+	{"attendance/overtime/query", func(_ *testing.T, c *Client, ctx context.Context) ([]*http.Request, error) {
+		_, err := c.QueryAttendanceOvertime(ctx, testMachineToken, contractAttendanceQuery())
+		return nil, err
+	}},
+	{"attendance/outings/query", func(_ *testing.T, c *Client, ctx context.Context) ([]*http.Request, error) {
+		_, err := c.QueryAttendanceOutings(ctx, testMachineToken, contractAttendanceQuery())
+		return nil, err
+	}},
+	{"attendance/corrections/query", func(_ *testing.T, c *Client, ctx context.Context) ([]*http.Request, error) {
+		_, err := c.QueryAttendanceCorrections(ctx, testMachineToken, contractAttendanceQuery())
+		return nil, err
+	}},
 	{"leave/users/{id}", func(_ *testing.T, c *Client, ctx context.Context) ([]*http.Request, error) {
 		_, err := c.GetEmployeeLeave(ctx, testMachineToken, 7)
 		return nil, err
@@ -348,6 +360,9 @@ var contractResponses = map[string]string{
 	"POST " + apiPath + "/directory/users/external-identities":  `{"data":[{"user_id":7,"enabled":false,"identities":[]}],"request_id":"r"}`,
 	"POST " + apiPath + "/attendance/checkins/query":            `{"data":{"employees":[{"user_id":7,"coverage":"none","complete_ranges":[],"synced_at":null,"last_synced_at":null}],"records":[],"next_cursor":null},"request_id":"r"}`,
 	"POST " + apiPath + "/attendance/trips/query":               `{"data":{"employees":[],"records":[],"next_cursor":null},"request_id":"r"}`,
+	"POST " + apiPath + "/attendance/overtime/query":            `{"data":{"employees":[],"records":[],"next_cursor":null},"request_id":"r"}`,
+	"POST " + apiPath + "/attendance/outings/query":             `{"data":{"employees":[],"records":[],"next_cursor":null},"request_id":"r"}`,
+	"POST " + apiPath + "/attendance/corrections/query":         `{"data":{"employees":[],"records":[],"next_cursor":null},"request_id":"r"}`,
 	"GET " + apiPath + "/leave/users/7":                         `{"data":{"user_id":7,"on_leave":null,"synced_at":null,"records":[],"balances":[]},"request_id":"r"}`,
 	"GET " + apiPath + "/stores":                                `{"data":{"items":[],"next":"","has_more":false},"request_id":"r"}`,
 	"GET " + apiPath + "/stores/101":                            `{"data":{"id":101,"brand_id":3,"code":"SH001","name":"上海门店","status":"open","location":"上海","version":1},"request_id":"r"}`,

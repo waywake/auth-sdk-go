@@ -177,3 +177,86 @@ func TestAttendanceErrorsKeepTheirCodes(t *testing.T) {
 		}
 	}
 }
+
+const serverCorrectionBody = `{"data":{"employees":[{"user_id":7,"coverage":"complete","complete_ranges":[{"from":"2026-12-01T00:00:00+08:00","to":"2027-01-01T00:00:00+08:00","synced_at":"2026-12-02T03:00:00Z"}],"synced_at":"2026-12-02T03:00:00Z","last_synced_at":"2026-12-02T03:00:00Z"}],"records":[{"approval_id":"202612020001","item_id":"punch-1","user_id":7,"status":2,"punch_at":"2026-12-01T01:00:00Z","punch_date":"2026-12-01","punch_state":"上班-未打卡","submitted_at":"2026-12-02T02:00:00Z"},{"approval_id":"202612020002","item_id":"punch-1","user_id":7,"status":3,"punch_at":"2026-12-01T10:00:00Z","punch_date":null,"punch_state":"下班-未打卡","submitted_at":"2026-12-02T02:00:00Z"}],"next_cursor":null},"request_id":"attendance-request"}`
+
+func TestOvertimeAndOutingsShareTheTripShape(t *testing.T) {
+	for path, query := range map[string]func(*Client) (*AttendanceTripPageResponse, error){
+		"/attendance/overtime/query": func(c *Client) (*AttendanceTripPageResponse, error) {
+			return c.QueryAttendanceOvertime(context.Background(), testMachineToken, december(7, 9))
+		},
+		"/attendance/outings/query": func(c *Client) (*AttendanceTripPageResponse, error) {
+			return c.QueryAttendanceOutings(context.Background(), testMachineToken, december(7, 9))
+		},
+	} {
+		c, m := jsonMock(t, serverTripBody)
+		response, err := query(c)
+		if err != nil {
+			t.Fatalf("%s: %v", path, err)
+		}
+		if request := m.only(t); request.method != http.MethodPost || request.path != apiPath+path || request.token != bearer(testMachineToken) {
+			t.Fatalf("request=%+v", request)
+		}
+		if len(response.Data.Records) != 2 || response.Data.Records[1].Precision != TripPrecisionHalfDay {
+			t.Fatalf("%s page=%+v", path, response.Data)
+		}
+		bad, _ := jsonMock(t, `{"data":{"employees":[],"records":[{"approval_id":"1","item_id":"0","user_id":7,"status":2,"precision":"day","start_at":null,"end_at":null,"start_date":null,"start_half":null,"end_date":null,"end_half":null,"duration_seconds":0,"submitted_at":"2026-11-20T02:00:00Z"}],"next_cursor":null},"request_id":"r"}`)
+		if _, err := query(bad); !errors.Is(err, ErrInvalidResponse) {
+			t.Fatalf("%s accepted an unknown precision: %v", path, err)
+		}
+	}
+}
+
+func TestQueryAttendanceCorrectionsDecodesServerShape(t *testing.T) {
+	c, m := jsonMock(t, serverCorrectionBody)
+	response, err := c.QueryAttendanceCorrections(context.Background(), testMachineToken, december(7))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if request := m.only(t); request.method != http.MethodPost || request.path != apiPath+"/attendance/corrections/query" || request.ctype != jsonContentType {
+		t.Fatalf("request=%+v", request)
+	}
+	page := response.Data
+	if len(page.Employees) != 1 || len(page.Records) != 2 || page.NextCursor != nil {
+		t.Fatalf("page=%+v", page)
+	}
+	approved, rejected := page.Records[0], page.Records[1]
+	if approved.Status != TripStatusApproved || !approved.PunchAt.Equal(time.Date(2026, 12, 1, 9, 0, 0, 0, cst)) || approved.PunchDate == nil ||
+		*approved.PunchDate != "2026-12-01" || approved.PunchState != "上班-未打卡" || approved.ItemID != "punch-1" {
+		t.Fatalf("approved=%+v", approved)
+	}
+	if rejected.Status != TripStatusRejected || rejected.PunchDate != nil {
+		t.Fatalf("rejected=%+v", rejected)
+	}
+	if _, err := c.QueryAttendanceCorrections(context.Background(), testMachineToken, AttendanceQuery{}); !errors.Is(err, ErrInvalidArgument) {
+		t.Fatal("invalid correction query accepted")
+	}
+}
+
+func TestAttendanceCorrectionResponsesAreChecked(t *testing.T) {
+	envelope := func(data string) string { return `{"data":` + data + `,"request_id":"r"}` }
+	none := `{"user_id":7,"coverage":"none","complete_ranges":[],"synced_at":null,"last_synced_at":null}`
+	record := func(fields string) string {
+		return envelope(`{"employees":[` + none + `],"records":[{"approval_id":"1","item_id":"p","status":2,"submitted_at":"2026-12-02T02:00:00Z",` + fields + `}],"next_cursor":null}`)
+	}
+	for name, body := range map[string]string{
+		"missing records":  envelope(`{"employees":[],"next_cursor":null}`),
+		"bad coverage":     envelope(`{"employees":[{"user_id":8,"coverage":"none","complete_ranges":[],"synced_at":null,"last_synced_at":null}],"records":[],"next_cursor":null}`),
+		"foreign employee": record(`"user_id":8,"punch_at":"2026-12-01T01:00:00Z","punch_date":null,"punch_state":"上班-未打卡"`),
+		"no state":         record(`"user_id":7,"punch_at":"2026-12-01T01:00:00Z","punch_date":null,"punch_state":""`),
+		"no punch":         record(`"user_id":7,"punch_date":null,"punch_state":"上班-未打卡"`),
+		"bad date":         record(`"user_id":7,"punch_at":"2026-12-01T01:00:00Z","punch_date":"2026-02-30","punch_state":"上班-未打卡"`),
+		"before window":    record(`"user_id":7,"punch_at":"2026-11-30T15:59:59Z","punch_date":null,"punch_state":"上班-未打卡"`),
+		"at window end":    record(`"user_id":7,"punch_at":"2027-01-01T00:00:00+08:00","punch_date":null,"punch_state":"下班-未打卡"`),
+	} {
+		c, _ := jsonMock(t, body)
+		if _, err := c.QueryAttendanceCorrections(context.Background(), testMachineToken, december(7)); !errors.Is(err, ErrInvalidResponse) {
+			t.Fatalf("%s accepted: %v", name, err)
+		}
+	}
+	c, _ := errorMock(t, 503, ErrorTemporarilyUnavailable)
+	var apiErr *APIError
+	if _, err := c.QueryAttendanceCorrections(context.Background(), testMachineToken, december(7)); !errors.As(err, &apiErr) || apiErr.Code != ErrorTemporarilyUnavailable {
+		t.Fatalf("err=%v", err)
+	}
+}
