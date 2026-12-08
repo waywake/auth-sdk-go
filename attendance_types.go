@@ -105,7 +105,7 @@ const (
 	TripStatusPaid      = 10
 )
 
-// AttendanceTrip is one business-trip component of one applicant of one
+// AttendanceTrip is one business-trip, overtime or outing component of one applicant of one
 // approval. For hour precision StartAt/EndAt are the upstream instants of
 // [StartAt, EndAt) and the date fields are nil. For half-day precision only
 // StartDate/StartHalf and EndDate/EndHalf (inclusive) are set; no hour-level
@@ -142,7 +142,34 @@ type AttendanceTripPage struct {
 	NextCursor *string              `json:"next_cursor"`
 }
 
+// AttendanceCorrection is one punch-correction (补卡) component of one
+// applicant of one approval. PunchAt is the corrected punch instant; PunchDate
+// is the civil date it belongs to in the WeCom time zone, nil for legacy
+// corrections that do not state it; PunchState is the upstream exception text
+// verbatim (for example 上班-未打卡). Status uses the TripStatus values; only
+// TripStatusApproved is an approved correction. Whether it fills a missing
+// on- or off-duty punch of a shift is the consumer's decision.
+type AttendanceCorrection struct {
+	ApprovalID  string    `json:"approval_id"`
+	ItemID      string    `json:"item_id"`
+	UserID      int64     `json:"user_id"`
+	Status      int       `json:"status"`
+	PunchAt     time.Time `json:"punch_at"`
+	PunchDate   *string   `json:"punch_date"`
+	PunchState  string    `json:"punch_state"`
+	SubmittedAt time.Time `json:"submitted_at"`
+}
+
+// AttendanceCorrectionPage is one page of corrections whose PunchAt lies in
+// the window, ordered by PunchAt. A nil NextCursor is the last page.
+type AttendanceCorrectionPage struct {
+	Employees  []AttendanceCoverage   `json:"employees"`
+	Records    []AttendanceCorrection `json:"records"`
+	NextCursor *string                `json:"next_cursor"`
+}
+
 type (
-	AttendanceCheckinPageResponse = Response[AttendanceCheckinPage]
-	AttendanceTripPageResponse    = Response[AttendanceTripPage]
+	AttendanceCheckinPageResponse    = Response[AttendanceCheckinPage]
+	AttendanceTripPageResponse       = Response[AttendanceTripPage]
+	AttendanceCorrectionPageResponse = Response[AttendanceCorrectionPage]
 )

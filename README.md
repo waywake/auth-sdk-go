@@ -35,6 +35,9 @@ SDK 覆盖公开 OpenAPI v1 全部 60 个后端操作（当前规范 85 个操�
 | `GetStoreEmployees` / `GetEmployeeStores` | `/stores/{id}/employees`、`/directory/users/{id}/stores` | `stores:read` + `stores:members:read` + `directory:read` |
 | `QueryAttendanceCheckins` | `POST /openapi/v1/attendance/checkins/query` | 机器 token + `attendance:checkins:read` |
 | `QueryAttendanceTrips` | `POST /openapi/v1/attendance/trips/query` | 机器 token + `attendance:trips:read` |
+| `QueryAttendanceOvertime` | `POST /openapi/v1/attendance/overtime/query` | 机器 token + `attendance:overtime:read` |
+| `QueryAttendanceOutings` | `POST /openapi/v1/attendance/outings/query` | 机器 token + `attendance:outings:read` |
+| `QueryAttendanceCorrections` | `POST /openapi/v1/attendance/corrections/query` | 机器 token + `attendance:corrections:read` |
 | `ListAppRoles` / `CreateAppRole` / `DeleteAppRole` | `/iam/roles*` | `iam:read` / `iam:write` |
 | `ListAppPermissions` / `CreateAppPermission` / `UpdateAppPermission` / `DeleteAppPermission` | `/iam/permissions*` | `iam:read` / `iam:write` |
 | `LinkRolePermission` / `UnlinkRolePermission` | `/iam/roles/{id}/permissions*` | `iam:write` |
@@ -54,7 +57,7 @@ GET 与标准发现地址。契约测试会逐项核对这份名单：服务端�
 在调用方的 Go module 目录安装当前稳定版：
 
 ```sh
-go get github.com/waywake/auth-sdk-go@v1.6.0
+go get github.com/waywake/auth-sdk-go@v1.7.0
 ```
 
 后续升级可使用 `go get github.com/waywake/auth-sdk-go@latest`，`go.mod` 会记录选定版本。
@@ -109,7 +112,8 @@ if err != nil {
 两套 scope 互不通用：人员 scope 为 `profile:read`、`permissions:read`、`permissions:check`、`openid`、
 `profile`、`email`，机器 scope 为 `directory:read`、`platform:read`、`platform:write`、`leave:read`、`iam:read`、`iam:write`、`events:read`、`audit:read`、
 `stores:read`、`stores:delivery:read`、`stores:members:read`、`approvals:read`、`approvals:write`、
-`attendance:checkins:read`、`attendance:trips:read`。新增能力需要管理员显式授予，各 scope 互不蕴含。
+`attendance:checkins:read`、`attendance:trips:read`、`attendance:overtime:read`、`attendance:outings:read`、
+`attendance:corrections:read`。新增能力需要管理员显式授予，各 scope 互不蕴含。
 SDK 会拒绝把机器 scope 传给授权请求、把人员 scope 传给 `ClientCredentials`，以及把 `oat_` 交给机器接口
 （反之亦然）；真正的 scope 判定始终在服务端。
 
@@ -364,7 +368,7 @@ bindings, err := client.LookupExternalStores(ctx, machineToken, []auth.ExternalS
 （店经理、副店经理、资深零售顾问、零售顾问、零售顾问实习生）；兼职只能任零售顾问。区域岗位
 （区域经理、区域销售经理）不会出现在门店任职里。遇到未知的新岗位代码应原样保留而不是报错。
 
-### 企业微信考勤：实际打卡与出差
+### 企业微信考勤：实际打卡、出差、加班、外出与补卡
 
 ```go
 // 每次最多 100 名员工、窗口 [From, To) 不超过 62 天；From/To 带时区偏移发送。
@@ -378,10 +382,14 @@ for {
     if page.Data.NextCursor == nil { break }
     query.Cursor = *page.Data.NextCursor // 其余字段必须保持不变
 }
-trips, err := client.QueryAttendanceTrips(ctx, machineToken, auth.AttendanceQuery{UserIDs: []int64{7}, From: from, To: from.AddDate(0, 1, 0)})
+month := auth.AttendanceQuery{UserIDs: []int64{7}, From: from, To: from.AddDate(0, 1, 0)}
+trips, err := client.QueryAttendanceTrips(ctx, machineToken, month)             // attendance:trips:read
+overtime, err := client.QueryAttendanceOvertime(ctx, machineToken, month)       // attendance:overtime:read
+outings, err := client.QueryAttendanceOutings(ctx, machineToken, month)         // attendance:outings:read
+corrections, err := client.QueryAttendanceCorrections(ctx, machineToken, month) // attendance:corrections:read
 ```
 
-两个接口使用独立 scope，`directory:read` 与 `leave:read` 都不蕴含它们；员工可见性同时受应用目录
+五个接口使用独立 scope，彼此不蕴含，`directory:read` 与 `leave:read` 都不蕴含它们；员工可见性同时受应用目录
 范围限制，范围外员工与不存在的 ID 一样被省略，不会报错。
 
 - 覆盖度：`complete` 表示整个窗口已完整同步，没有记录就是没有；`partial` 只有 `CompleteRanges`
@@ -393,6 +401,10 @@ trips, err := client.QueryAttendanceTrips(ctx, machineToken, auth.AttendanceQuer
   `TripStatusApproved` 生效；驳回、撤销、通过后撤销都会在下次同步后更新。`Precision` 为 `hour`
   时只有 `StartAt`/`EndAt`；为 `halfday` 时只有 `StartDate`/`StartHalf`、`EndDate`/`EndHalf`（含端点），
   SDK 不会补造小时。
+- 加班与外出：记录类型与出差相同（`AttendanceTrip`），选取、状态与精度规则一致，各自有独立覆盖度。
+- 补卡：`AttendanceCorrection` 给出补卡时刻 `PunchAt`（按其落入 `[From, To)` 选取）、企业微信原样的
+  `PunchState`（如「上班-未打卡」）、补卡日期 `PunchDate`（旧版控件为 `nil`）与审批 `Status`。
+  通过的补卡同步后也会出现在实际打卡中；如何对应班次由调用方决定。
 - SDK 在发送前校验输入，并拒绝不一致的响应（未请求的员工、覆盖度乱序、精度字段矛盾、
   打卡超出窗口），以 `ErrInvalidResponse` 返回。服务未配置或读取失败时为 503 `temporarily_unavailable`。
 
@@ -501,11 +513,17 @@ client, err := auth.NewClient(auth.Config{
 
 ## 契约与验证
 
-服务端契约来自 [Auth #67](https://github.com/waywake/auth-server/pull/67)。
+服务端契约来自 [Auth #68](https://github.com/waywake/auth-server/pull/68)。
 
 - `docs/openapi-v1.json`：OpenAPI 3.1（info.version 1.2.0）；原样快照位于
   [docs/openapi-v1.json](docs/openapi-v1.json)。
 - `docs/openapi.md`、`internal/openapi/http/*`、`internal/openapi/domain/*`：协议说明和当前行为。
+
+v1.7.0 新增三种企业微信假勤审批读取，各自需要独立 scope，服务端默认不授予：
+`QueryAttendanceOvertime`（`attendance:overtime:read`）、`QueryAttendanceOutings`
+（`attendance:outings:read`）返回与出差同形的 `AttendanceTripPageResponse`；
+`QueryAttendanceCorrections`（`attendance:corrections:read`）返回新的
+`AttendanceCorrectionPageResponse`。`MachineScopeVocabulary` 相应增加三个 scope，既有接口与类型不变。
 
 v1.6.0 新增三种平台身份操作。目录范围不变，未找到和范围外均为 404。
 按 Auth 员工 ID 查询使用 `GetDirectoryUser(ctx, token, userID)`，通过 `Data.HWMCID` 获取平台号。

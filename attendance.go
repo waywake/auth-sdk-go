@@ -48,12 +48,67 @@ func (c *Client) QueryAttendanceCheckins(ctx context.Context, machineToken strin
 // intersection, so a trip submitted in an earlier month is returned when it
 // runs into the window.
 func (c *Client) QueryAttendanceTrips(ctx context.Context, machineToken string, query AttendanceQuery) (*AttendanceTripPageResponse, error) {
+	return c.queryAttendanceIntervals(ctx, machineToken, "/attendance/trips/query", query)
+}
+
+// QueryAttendanceOvertime reads overtime approvals intersecting [From, To)
+// (attendance:overtime:read). Records have the trip shape and selection, with
+// their own coverage; only TripStatusApproved is effective.
+func (c *Client) QueryAttendanceOvertime(ctx context.Context, machineToken string, query AttendanceQuery) (*AttendanceTripPageResponse, error) {
+	return c.queryAttendanceIntervals(ctx, machineToken, "/attendance/overtime/query", query)
+}
+
+// QueryAttendanceOutings reads outing (外出) approvals intersecting [From, To)
+// (attendance:outings:read). Records have the trip shape and selection, with
+// their own coverage; only TripStatusApproved is effective.
+func (c *Client) QueryAttendanceOutings(ctx context.Context, machineToken string, query AttendanceQuery) (*AttendanceTripPageResponse, error) {
+	return c.queryAttendanceIntervals(ctx, machineToken, "/attendance/outings/query", query)
+}
+
+// QueryAttendanceCorrections reads punch-correction (补卡) approvals whose
+// corrected punch lies in [From, To) (attendance:corrections:read), including
+// rejected, withdrawn and revoked ones. An approved correction also reaches
+// QueryAttendanceCheckins once WeCom records the punch; this reads the
+// approval itself.
+func (c *Client) QueryAttendanceCorrections(ctx context.Context, machineToken string, query AttendanceQuery) (*AttendanceCorrectionPageResponse, error) {
+	body, ids, err := attendanceBody(query)
+	if err != nil {
+		return nil, err
+	}
+	response, err := readResource[AttendanceCorrectionPage](ctx, c, request{
+		method: http.MethodPost, path: "/attendance/corrections/query",
+		contentType: jsonContentType, body: body,
+		cred: credentialMachineToken, token: machineToken,
+	})
+	if err != nil {
+		return nil, err
+	}
+	page := response.Data
+	if page.Records == nil {
+		return nil, invalidResponse("missing attendance records")
+	}
+	if err := checkAttendanceCoverage(page.Employees, ids); err != nil {
+		return nil, err
+	}
+	for _, r := range page.Records {
+		if r.ApprovalID == "" || r.ItemID == "" || r.PunchState == "" || r.PunchAt.IsZero() || r.SubmittedAt.IsZero() ||
+			!slices.Contains(ids, r.UserID) || (r.PunchDate != nil && !validDate(r.PunchDate)) {
+			return nil, invalidResponse("invalid or unrequested correction record")
+		}
+		if r.PunchAt.Before(query.From) || !r.PunchAt.Before(query.To) {
+			return nil, invalidResponse("correction record outside the requested window")
+		}
+	}
+	return response, nil
+}
+
+func (c *Client) queryAttendanceIntervals(ctx context.Context, machineToken, path string, query AttendanceQuery) (*AttendanceTripPageResponse, error) {
 	body, ids, err := attendanceBody(query)
 	if err != nil {
 		return nil, err
 	}
 	response, err := readResource[AttendanceTripPage](ctx, c, request{
-		method: http.MethodPost, path: "/attendance/trips/query",
+		method: http.MethodPost, path: path,
 		contentType: jsonContentType, body: body,
 		cred: credentialMachineToken, token: machineToken,
 	})
