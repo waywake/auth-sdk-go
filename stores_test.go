@@ -119,7 +119,7 @@ func TestGetStoreEmployees(t *testing.T) {
 
 func TestGetEmployeeStores(t *testing.T) {
 	placement := `{"store":` + storeJSON + `,"assignment":` + storeAssignmentJSON + `}`
-	c, m := jsonMock(t, `{"data":{"user_id":7,"primary_store":`+placement+`,"secondments":[],"other_relations":[],"evaluated_at":"2026-10-04T00:00:00Z","next_change_at":null},"request_id":"r"}`)
+	c, m := jsonMock(t, `{"data":{"user_id":7,"area_manager_store_ids":[21],"primary_store":`+placement+`,"secondments":[],"other_relations":[],"evaluated_at":"2026-10-04T00:00:00Z","next_change_at":null},"request_id":"r"}`)
 	response, err := c.GetEmployeeStores(context.Background(), testMachineToken, 7)
 	if err != nil {
 		t.Fatal(err)
@@ -128,7 +128,7 @@ func TestGetEmployeeStores(t *testing.T) {
 	if r.method != http.MethodGet || r.path != apiPath+"/directory/users/7/stores" || r.token != bearer(testMachineToken) || len(r.query) != 0 {
 		t.Fatalf("request=%+v", r)
 	}
-	if response.Data.PrimaryStore == nil || response.Data.PrimaryStore.Store.ID != 21 || response.Data.PrimaryStore.Assignment.UserID != 7 || response.Data.Secondments == nil || response.Data.OtherRelations == nil || response.Data.NextChangeAt != nil {
+	if len(response.Data.AreaManagerStoreIDs) != 1 || response.Data.AreaManagerStoreIDs[0] != 21 || response.Data.PrimaryStore == nil || response.Data.PrimaryStore.Store.ID != 21 || response.Data.PrimaryStore.Assignment.UserID != 7 || response.Data.Secondments == nil || response.Data.OtherRelations == nil || response.Data.NextChangeAt != nil {
 		t.Fatalf("stores=%+v", response)
 	}
 	c, _ = jsonMock(t, `{"data":{"user_id":7,"primary_store":null,"secondments":[],"other_relations":[],"evaluated_at":"2026-10-04T00:00:00Z","next_change_at":null},"request_id":"r"}`)

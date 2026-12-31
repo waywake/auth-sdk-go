@@ -130,12 +130,15 @@ type StorePlacement struct {
 // A nil PrimaryStore means no visible primary store; it does not disclose
 // whether an out-of-scope primary store exists.
 type EmployeeStores struct {
-	UserID         int64            `json:"user_id"`
-	PrimaryStore   *StorePlacement  `json:"primary_store"`
-	Secondments    []StorePlacement `json:"secondments"`
-	OtherRelations []StorePlacement `json:"other_relations"`
-	EvaluatedAt    time.Time        `json:"evaluated_at"`
-	NextChangeAt   *time.Time       `json:"next_change_at"`
+	// AreaManagerStoreIDs is the current, application-scoped set of stores
+	// covered by area manager appointments. It grants no editing privileges.
+	AreaManagerStoreIDs []int64          `json:"area_manager_store_ids,omitempty"`
+	UserID              int64            `json:"user_id"`
+	PrimaryStore        *StorePlacement  `json:"primary_store"`
+	Secondments         []StorePlacement `json:"secondments"`
+	OtherRelations      []StorePlacement `json:"other_relations"`
+	EvaluatedAt         time.Time        `json:"evaluated_at"`
+	NextChangeAt        *time.Time       `json:"next_change_at"`
 }
 
 // ExternalStoreKey identifies a store in an external system. The server trims
