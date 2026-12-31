@@ -99,7 +99,7 @@ func TestGetStoreReceivingAddress(t *testing.T) {
 }
 
 func TestGetStoreEmployees(t *testing.T) {
-	c, m := jsonMock(t, `{"data":{"items":[`+storeAssignmentJSON+`],"evaluated_at":"2026-10-04T00:00:00Z","next_change_at":"2026-11-01T00:00:00Z"},"request_id":"r"}`)
+	c, m := jsonMock(t, `{"data":{"items":[`+strings.Replace(storeAssignmentJSON, `"id":31`, `"id":31,"area_manager":true`, 1)+`],"evaluated_at":"2026-10-04T00:00:00Z","next_change_at":"2026-11-01T00:00:00Z"},"request_id":"r"}`)
 	response, err := c.GetStoreEmployees(context.Background(), testMachineToken, 21)
 	if err != nil {
 		t.Fatal(err)
@@ -112,7 +112,7 @@ func TestGetStoreEmployees(t *testing.T) {
 		t.Fatalf("employees=%+v", response)
 	}
 	assignment := response.Data.Items[0]
-	if assignment.EmployeeEnabled || assignment.EndedAt != nil || assignment.AssignmentType != "primary" || len(assignment.Positions) != 1 || assignment.Positions[0].PositionCode != "store_manager" || !assignment.Positions[0].EndedAt.Equal(*response.Data.NextChangeAt) {
+	if !assignment.AreaManager || assignment.EmployeeEnabled || assignment.EndedAt != nil || assignment.AssignmentType != "primary" || len(assignment.Positions) != 1 || assignment.Positions[0].PositionCode != "store_manager" || !assignment.Positions[0].EndedAt.Equal(*response.Data.NextChangeAt) {
 		t.Fatalf("assignment=%+v", assignment)
 	}
 }

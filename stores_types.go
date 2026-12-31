@@ -99,6 +99,8 @@ type StorePosition struct {
 // departed employees are omitted. Positions is always an array and is empty
 // for receiving contacts.
 type StoreAssignment struct {
+	// AreaManager identifies an active area manager appointment, not a store permission.
+	AreaManager     bool            `json:"area_manager,omitempty"`
 	ID              int64           `json:"id"`
 	StoreID         int64           `json:"store_id"`
 	UserID          int64           `json:"user_id"`
